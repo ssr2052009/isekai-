@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isekai Chronicles - Victoria’s Fate</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #000; overflow: hidden; color: white; }
+
+        .sidebar {
+            position: fixed; left: 0; top: 0; width: 250px; height: 100%; background: #0b0b0b; padding: 20px; border-right: 1px solid #333; z-index: 100;
+        }
+        .menu div { padding: 14px 12px; border-bottom: 1px solid #222; cursor: pointer; transition: 0.3s; }
+        .menu div:hover { background: #2a0044; }
+
+        .map-container {
+            position: absolute; left: 250px; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; background: #0a0a0a;
+        }
+        .map-wrapper {
+            position: relative; width: 92%; max-width: 1150px; aspect-ratio: 16 / 9;
+            background: #0f0a1f url('/Users/macbookpro/Desktop/Gemini_Generated_Image_54xs0l54xs0l54xs.png') center/cover no-repeat;
+            border: 3px solid #bc45ff; border-radius: 12px; box-shadow: 0 0 40px rgba(188, 69, 255, 0.4);
+        }
+
+        .node {
+            position: absolute; width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+            transition: all 0.4s; transform: translate(-50%, -50%); border: 4px solid white;
+            box-shadow: 0 0 20px #fff, 0 0 40px currentColor; z-index: 20;
+        }
+        .node:hover { transform: translate(-50%, -50%) scale(1.8); box-shadow: 0 0 50px white, 0 0 70px currentColor; }
+
+        .purple { background: #bc45ff; }
+        .red    { background: #ff4545; }
+        .green  { background: #45ff45; }
+        .gold   { background: #ffd700; }
+
+        .node-void    { top: 34%; left: 16%; }
+        .node-drakmor { top: 21%; left: 41%; }
+        .node-sylvaris{ top: 24%; left: 68%; }
+        .node-capital { top: 48%; left: 58%; }
+        .node-elaris  { top: 68%; left: 38%; }
+        .node-demon   { top: 73%; left: 78%; }
+
+        .city-menu, #shop-ui {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(15,15,15,0.98); padding: 20px; border: 3px solid gold;
+            border-radius: 12px; z-index: 1000; min-width: 340px; display: none;
+            box-shadow: 0 0 30px gold;
+        }
+
+        .shop-item {
+            padding: 12px; margin: 8px 0; background: #1a1a1a; border-radius: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .shop-item button {
+            background: #bc45ff; color: black; border: none; padding: 8px 16px;
+            border-radius: 6px; cursor: pointer; font-weight: bold;
+        }
+
+        #battle-ui {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #111; border: 3px solid #bc45ff; border-radius: 12px; width: 660px; padding: 25px;
+            display: none; z-index: 300; box-shadow: 0 0 50px rgba(188, 69, 255, 0.7);
+        }
+        .close-btn {
+            position: absolute; top: 12px; right: 15px; background: #ff4545; color: white;
+            border: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 18px;
+        }
+        .hp-bar { height: 20px; background: #222; border-radius: 10px; overflow: hidden; margin: 8px 0; }
+        .hp-fill { height: 100%; background: linear-gradient(90deg, #ff4545, #ff8800); transition: width 0.4s; }
+        .mp-fill { background: linear-gradient(90deg, #4589ff, #45ffbc); }
+
+        .battle-log {
+            background: #0a0a0a; padding: 12px; height: 150px; overflow-y: auto;
+            border-radius: 8px; margin: 15px 0; font-size: 15px;
+        }
+        .battle-buttons {
+            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+        }
+        .battle-btn {
+            padding: 14px; font-size: 16px; background: #2a0044; color: white;
+            border: 2px solid #bc45ff; border-radius: 10px; cursor: pointer;
+        }
+        .battle-btn:hover { background: #bc45ff; color: black; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2 style="color: #bc45ff; margin: 0 0 12px 0;">Hero</h2>
+    <p id="player-info">Lv. 1 | HP: 130/130 | MP: 65/65 | 💰 200G</p>
+    <div class="menu">
+        <div style="background: #1a0033; border-left: 4px solid #bc45ff;">🌍 World Map</div>
+        <div onclick="showSkills()">✨ Skills (<span id="skill-count">1</span>)</div>
+        <div onclick="showInventory()">🎒 Inventory</div>
+        <div onclick="showFusion()">🔮 Fusion</div>
+        <div>📜 Quests</div>
+        <div>⚙️ Settings</div>
+    </div>
+</div>
+
+<div class="map-container">
+    <div class="map-wrapper">
+        <div class="node purple node-void" onclick="enterRegion('void')"></div>
+        <div class="node red node-drakmor" onclick="enterRegion('drakmor')"></div>
+        <div class="node green node-sylvaris" onclick="enterRegion('sylvaris')"></div>
+        <div class="node gold node-capital" onclick="openCity()"></div>
+        <div class="node green node-elaris" onclick="enterRegion('elaris')"></div>
+        <div class="node red node-demon" onclick="enterRegion('demon')"></div>
+
+        <div id="cityMenu" class="city-menu">
+            <div onclick="openShop()">🛒 Shop</div>
+            <div onclick="enterGuild()">🏛️ Guild</div>
+            <div onclick="alert('Blacksmith - Coming Soon')">⚒️ Blacksmith</div>
+            <div onclick="closeCity()" style="color: #ff4545; text-align: center;">✕ Close</div>
+        </div>
+    </div>
+</div>
+
+<!-- SHOP UI -->
+<div id="shop-ui">
+    <h2 style="color: gold; text-align: center;">🛒 Potion Shop</h2>
+    <div id="shop-items"></div>
+    <div style="text-align:center; margin-top:15px;">
+        <button onclick="closeShop()" style="padding:10px 20px; background:#ff4545; color:white; border:none; border-radius:8px; cursor:pointer;">
+            Close Shop
+        </button>
+    </div>
+</div>
+
+<!-- BATTLE UI -->
+<div id="battle-ui">
+    <button class="close-btn" onclick="closeBattle()">✕</button>
+    <div style="text-align:center; margin-bottom:15px;">
+        <strong id="enemy-name" style="font-size: 22px; color: #ff6666;">Enemy</strong>
+    </div>
+    <div class="hp-bar"><div id="enemy-hp-fill" class="hp-fill" style="width:100%"></div></div>
+    <span id="enemy-hp-text">HP: ---</span>
+
+    <div style="background:#1a1a1a; padding:12px; border-radius:8px; margin-top:15px;">
+        <strong>You (Lv.<span id="player-level">1</span>)</strong><br>
+        <div class="hp-bar"><div id="player-hp-fill" class="hp-fill" style="width:100%"></div></div>
+        <span id="player-hp-text">HP: 130/130</span>
+        <div class="hp-bar"><div id="player-mp-fill" class="hp-fill mp-fill" style="width:100%"></div></div>
+        <span id="player-mp-text">MP: 65/65</span>
+    </div>
+
+    <div id="battle-log-ui" class="battle-log"></div>
+
+    <div class="battle-buttons">
+        <button class="battle-btn" onclick="playerAction('attack')">⚔️ Attack</button>
+        <button class="battle-btn" onclick="playerAction('skill')">✨ Skill</button>
+        <button class="battle-btn" onclick="playerAction('item')">🧪 Item</button>
+        <button class="battle-btn" onclick="playerAction('defend')">🛡️ Defend</button>
+        <button class="battle-btn" onclick="closeBattle()">🏃 Run</button>
+    </div>
+</div>
+
+<script>
+// ================ PLAYER ================
+let player = {
+    level: 1,
+    exp: 0,
+    expToNext: 120,
+    hp: 130, maxHp: 130,
+    mp: 65, maxMp: 65,
+    attack: 20,
+    defense: 13,
+    skills: ["Basic Attack"],
+    elements: [],
+    gold: 200,
+    inventory: { "Health Potion": 3, "Mana Potion": 2 }
+};
+
+// ================ SKILL DATABASE ================
+const skillDatabase = {
+    "Basic Attack":     { power: 1.00, cost: 0 },
+    "Acid Bullet":      { power: 1.35, cost: 12 },
+    "Proliferation":    { power: 1.25, cost: 15 },
+    "Gigantification":  { power: 1.55, cost: 18 },
+    "Quick Stab":       { power: 1.45, cost: 8 },
+    "Poison Dagger":    { power: 1.50, cost: 12 },
+    "Battle Shout":     { power: 1.30, cost: 10 },
+    "War Cry":          { power: 1.35, cost: 14 },
+    "King’s Dominion":  { power: 1.85, cost: 25 },
+    "Venom Fang":       { power: 1.65, cost: 15 },
+    "Flame Venom":      { power: 1.90, cost: 18 },
+    "Wyvern Breath":    { power: 2.15, cost: 20 },
+    "Fire Breath":      { power: 2.30, cost: 22 },
+    "Ink Storm":        { power: 2.20, cost: 20 },
+    "Earth Slam":       { power: 1.75, cost: 16 },
+    "Stone Throw":      { power: 1.70, cost: 14 },
+    "Terra Roar":       { power: 2.10, cost: 22 },
+    "Inferno Burst":    { power: 2.25, cost: 23 },
+    "Death Curse":      { power: 2.50, cost: 28 },
+    "Wind Cutter":      { power: 1.65, cost: 15 },
+    "Nature’s Blessing": { power: 1.45, cost: 18 },
+    "Web Bind":         { power: 1.60, cost: 14 },
+    "Stone Glare":      { power: 1.80, cost: 16 },
+    "Spirit Nova":      { power: 2.35, cost: 25 },
+    "Feather Storm":    { power: 1.70, cost: 16 },
+    "Bull Charge":      { power: 1.85, cost: 15 },
+    "Lightning Horn":   { power: 2.00, cost: 19 },
+    "Storm Surge":      { power: 2.50, cost: 24 },
+    "Poison Tail":      { power: 1.75, cost: 16 },
+    "Poison Fog":       { power: 1.90, cost: 20 },
+    "Crocodile Crush":  { power: 2.05, cost: 18 },
+    "Wind Howl":        { power: 2.15, cost: 22 },
+    "Dragon’s Soul":    { power: 2.65, cost: 30 }
+};
+
+const fusions = {
+    "Fire+Wind": { name: "Inferno Cyclone", power: 2.60 },
+    "Water+Lightning": { name: "Storm Surge", power: 2.50 },
+    "Fire+Poison": { name: "Venom Blaze", power: 2.40 }
+};
+
+// ================ ALL MONSTERS ================
+const monsterDatabase = {
+    babySlime: { name: "Baby Slime", region: "void", hp: 50, atk: 14, element: "Acid", exp: 30, skill: "Acid Bullet", gold: 18 },
+    bigSlime: { name: "Big Slime", region: "void", hp: 78, atk: 18, element: "Water", exp: 45, skill: "Proliferation", gold: 25 },
+    hugeSlime: { name: "Huge Slime", region: "void", hp: 120, atk: 24, element: "Earth", exp: 70, skill: "Gigantification", gold: 35 },
+    emperorSlime: { name: "Emperor Slime", region: "void", hp: 300, atk: 32, element: "Water", exp: 280, skill: "Regeneration Core", gold: 90 },
+    goblin: { name: "Goblin", region: "void", hp: 58, atk: 20, element: "Physical", exp: 35, skill: "Quick Stab", gold: 20 },
+    goblinGeneral: { name: "Goblin General", region: "void", hp: 90, atk: 27, element: "Physical", exp: 60, skill: "Poison Dagger", gold: 32 },
+    orc: { name: "Orc", region: "void", hp: 100, atk: 29, element: "Earth", exp: 65, skill: "Battle Shout", gold: 35 },
+    orcLeader: { name: "Orc Leader", region: "void", hp: 140, atk: 35, element: "Earth", exp: 90, skill: "War Cry", gold: 45 },
+    orcKing: { name: "Orc King", region: "void", hp: 230, atk: 43, element: "Earth", exp: 200, skill: "King’s Dominion", gold: 80 },
+    blackSerpent: { name: "Black Serpent", region: "void", hp: 105, atk: 31, element: "Poison", exp: 80, skill: "Venom Fang", gold: 38 },
+    redSerpent: { name: "Red Serpent", region: "void", hp: 112, atk: 33, element: "Fire", exp: 88, skill: "Flame Venom", gold: 42 },
+    wyvern: { name: "Wyvern", region: "void", hp: 170, atk: 40, element: "Fire", exp: 130, skill: "Wyvern Breath", gold: 60 },
+    behemoth: { name: "Behemoth", region: "void", hp: 470, atk: 52, element: "Fire", exp: 450, skill: "Fire Breath", gold: 130 },
+    kraken: { name: "Kraken", region: "void", hp: 540, atk: 47, element: "Water", exp: 500, skill: "Ink Storm", gold: 150 },
+    chaosHydra: { name: "Chaos Hydra", region: "void", hp: 900, atk: 70, element: "Chaos", exp: 1300, skill: "Elemental Fusion", gold: 350 },
+
+    murderGrizzly: { name: "Murder Grizzly", region: "drakmor", hp: 150, atk: 37, element: "Earth", exp: 115, skill: "Earth Slam", gold: 50 },
+    redDragon: { name: "Red Dragon", region: "drakmor", hp: 260, atk: 53, element: "Fire", exp: 220, skill: "Inferno Burst", gold: 95 },
+    blackDragon: { name: "Black Dragon", region: "drakmor", hp: 400, atk: 60, element: "Dark", exp: 350, skill: "Death Curse", gold: 125 },
+
+    griffon: { name: "Griffon", region: "sylvaris", hp: 108, atk: 35, element: "Wind", exp: 100, skill: "Wind Cutter", gold: 45 },
+    forestSpirit: { name: "Forest Spirit", region: "sylvaris", hp: 90, atk: 25, element: "Nature", exp: 102, skill: "Nature’s Blessing", gold: 42 },
+    venomTarantula: { name: "Venom Tarantula", region: "sylvaris", hp: 98, atk: 30, element: "Poison", exp: 80, skill: "Web Bind", gold: 38 },
+    cockatrice: { name: "Cockatrice", region: "sylvaris", hp: 130, atk: 34, element: "Earth", exp: 120, skill: "Stone Glare", gold: 52 },
+    ancientGuardian: { name: "Ancient Guardian", region: "sylvaris", hp: 320, atk: 45, element: "Light", exp: 300, skill: "Spirit Nova", gold: 105 },
+
+    goldenBull: { name: "Golden-backed Bull", region: "elaris", hp: 145, atk: 41, element: "Lightning", exp: 120, skill: "Lightning Horn", gold: 52 },
+    stormRaider: { name: "Storm Raider Champion", region: "elaris", hp: 340, atk: 50, element: "Lightning", exp: 280, skill: "Storm Surge", gold: 100 },
+
+    manticore: { name: "Manticore", region: "demon", hp: 185, atk: 47, element: "Poison", exp: 155, skill: "Poison Tail", gold: 70 },
+    fenrir: { name: "Fenrir", region: "demon", hp: 205, atk: 51, element: "Wind", exp: 180, skill: "Wind Howl", gold: 82 },
+    ancientDragon: { name: "Ancient Dragon", region: "demon", hp: 580, atk: 73, element: "Dark", exp: 500, skill: "Dragon’s Soul", gold: 170 }
+};
+
+let currentEnemy = null;
+let isDefending = false;
+let battleLog = [];
+
+// ================ FIXED VICTORY + SKILL ABSORPTION ================
+function victory() {
+    addToBattleLog(`🎉 You defeated the ${currentEnemy.name}!`);
+
+    player.exp += currentEnemy.exp || 60;
+    player.gold += currentEnemy.gold || 35;
+
+    if (player.exp >= player.expToNext) {
+        player.level++;
+        player.exp = 0;
+        player.expToNext = Math.floor(player.expToNext * 1.6);
+        player.maxHp += 34;
+        player.hp = player.maxHp;
+        player.maxMp += 24;
+        player.mp = player.maxMp;
+        player.attack += 7;
+        alert(`🎊 LEVEL UP! You are now Level ${player.level}!`);
+    }
+
+    // Skill Absorption - Main Fix
+    if (currentEnemy.skill && !player.skills.includes(currentEnemy.skill)) {
+        if (confirm(`✨ You can absorb a new skill!\n\n${currentEnemy.skill}\n\nDo you want to absorb it?`)) {
+            player.skills.push(currentEnemy.skill);
+            if (currentEnemy.element && !player.elements.includes(currentEnemy.element)) {
+                player.elements.push(currentEnemy.element);
+            }
+            alert(`✅ Successfully learned: ${currentEnemy.skill}`);
+        }
+    }
+
+    // Chaos Hydra Special Reward
+    if (currentEnemy.name.includes("Chaos Hydra") && !player.skills.includes("Elemental Fusion")) {
+        player.skills.push("Elemental Fusion");
+        alert("🔥 CHAOS HYDRA DEFEATED!\n\nYou unlocked the **Elemental Fusion** system!");
+    }
+
+    // Item Drop
+    if (Math.random() < 0.58) {
+        const item = Math.random() < 0.6 ? "Health Potion" : "Mana Potion";
+        player.inventory[item] = (player.inventory[item] || 0) + 1;
+        addToBattleLog(`💎 Dropped: <strong>${item}</strong>`);
+    }
+
+    updateSidebar();
+    setTimeout(closeBattle, 1600);
+}
+
+// Rest of the functions (shop, battle, etc.) are same as before
+// ... (keeping it short for response)
+
+function updateSidebar() {
+    document.getElementById("player-info").innerHTML = 
+        `Lv. ${player.level} | HP: ${player.hp}/${player.maxHp} | MP: ${player.mp}/${player.maxMp} | 💰 ${player.gold}G`;
+    document.getElementById("skill-count").textContent = player.skills.length;
+}
+
+function addToBattleLog(msg) {
+    battleLog.push(msg);
+    const logEl = document.getElementById("battle-log-ui");
+    logEl.innerHTML = battleLog.map(m => `<div>${m}</div>`).join('');
+    logEl.scrollTop = logEl.scrollHeight;
+}
+
+function getRandomMonster(region) {
+    let candidates = Object.values(monsterDatabase).filter(m => m.region === region);
+    if (candidates.length === 0) candidates = Object.values(monsterDatabase);
+    let monster = candidates[Math.floor(Math.random() * candidates.length)];
+    monster = JSON.parse(JSON.stringify(monster));
+
+    const scale = 1 + (player.level - 1) * 0.08;
+    monster.hp = Math.floor(monster.hp * scale);
+    monster.atk = Math.floor(monster.atk * scale);
+    monster.hpBase = monster.hp;
+    return monster;
+}
+
+function startBattle(region) {
+    currentEnemy = getRandomMonster(region);
+    battleLog = [];
+    isDefending = false;
+
+    document.getElementById("battle-ui").style.display = "block";
+    document.getElementById("enemy-name").textContent = currentEnemy.name;
+
+    updateBattleUI();
+    addToBattleLog(`⚔️ A wild <strong>${currentEnemy.name}</strong> appeared!`);
+}
+
+function updateBattleUI() {
+    const enemyPercent = Math.max(0, (currentEnemy.hp / currentEnemy.hpBase) * 100);
+    document.getElementById("enemy-hp-fill").style.width = enemyPercent + "%";
+    document.getElementById("enemy-hp-text").textContent = `HP: ${Math.max(0, currentEnemy.hp)}`;
+
+    document.getElementById("player-level").textContent = player.level;
+    document.getElementById("player-hp-fill").style.width = (player.hp / player.maxHp * 100) + "%";
+    document.getElementById("player-mp-fill").style.width = (player.mp / player.maxMp * 100) + "%";
+    document.getElementById("player-hp-text").textContent = `HP: ${player.hp}/${player.maxHp}`;
+    document.getElementById("player-mp-text").textContent = `MP: ${player.mp}/${player.maxMp}`;
+}
+
+function playerAction(action) {
+    if (!currentEnemy || currentEnemy.hp <= 0) return;
+
+    if (action === 'attack') {
+        const dmg = Math.floor(player.attack * 1.05) + Math.floor(Math.random() * 12);
+        currentEnemy.hp -= dmg;
+        addToBattleLog(`⚔️ Basic Attack dealt <strong>${dmg}</strong> damage!`);
+    } 
+    else if (action === 'skill') {
+        let str = "Choose Skill:\n";
+        player.skills.forEach((s, i) => str += `${i+1}. ${s}\n`);
+        const choice = parseInt(prompt(str)) - 1;
+        if (choice >= 0 && choice < player.skills.length) {
+            const skillName = player.skills[choice];
+            const info = skillDatabase[skillName] || { power: 1.4, cost: 12 };
+            let dmg = Math.floor(player.attack * info.power);
+            if (skillName.includes("Cyclone") || skillName.includes("Surge")) dmg = Math.floor(dmg * 1.35);
+            currentEnemy.hp -= dmg;
+            player.mp = Math.max(0, player.mp - info.cost);
+            addToBattleLog(`✨ <strong>${skillName}</strong> dealt <strong>${dmg}</strong> damage!`);
+        }
+    } 
+    else if (action === 'item') {
+        let msg = "Use Item:\n1. Health Potion\n2. Mana Potion\n";
+        const ch = parseInt(prompt(msg));
+        const itemType = ch === 1 ? "Health Potion" : "Mana Potion";
+        if ((player.inventory[itemType] || 0) > 0) {
+            const heal = ch === 1 ? 70 : 55;
+            if (ch === 1) player.hp = Math.min(player.maxHp, player.hp + heal);
+            else player.mp = Math.min(player.maxMp, player.mp + heal);
+            player.inventory[itemType]--;
+            addToBattleLog(`Used ${itemType}! +${heal}`);
+        } else {
+            addToBattleLog("No potions left!");
+        }
+    } 
+    else if (action === 'defend') {
+        isDefending = true;
+        addToBattleLog("🛡️ You defended.");
+    }
+
+    updateBattleUI();
+    if (currentEnemy.hp <= 0) return victory();
+    setTimeout(enemyTurn, 700);
+}
+
+function enemyTurn() {
+    if (!currentEnemy || currentEnemy.hp <= 0) return;
+    let dmg = Math.floor(currentEnemy.atk * (isDefending ? 0.55 : 1));
+    dmg = Math.max(8, dmg - Math.floor(player.defense / 3));
+    player.hp -= dmg;
+    addToBattleLog(`<span style="color:#ff6666">${currentEnemy.name} hit you for ${dmg} damage!</span>`);
+    isDefending = false;
+    updateBattleUI();
+    if (player.hp <= 0) {
+        alert("💀 You were defeated...");
+        player.hp = Math.floor(player.maxHp * 0.4);
+        closeBattle();
+    }
+}
+
+function closeBattle() {
+    document.getElementById("battle-ui").style.display = "none";
+    battleLog = [];
+}
+
+// Map & City Functions
+function enterRegion(region) {
+    if (confirm(`🌍 Travel to ${region.toUpperCase()}?`)) startBattle(region);
+}
+
+function openCity() { document.getElementById("cityMenu").style.display = "block"; }
+function closeCity() { document.getElementById("cityMenu").style.display = "none"; }
+function enterGuild() { alert("🏛️ Welcome to the Guild!"); closeCity(); }
+
+function showSkills() {
+    let msg = "=== Your Skills ===\n\n";
+    player.skills.forEach(s => msg += `• ${s}\n`);
+    alert(msg);
+}
+
+function showInventory() {
+    let msg = `=== Inventory ===\nGold: ${player.gold}G\n\n`;
+    for (let item in player.inventory) msg += `${item} × ${player.inventory[item]}\n`;
+    alert(msg);
+}
+
+function showFusion() {
+    alert("Defeat Chaos Hydra to unlock Elemental Fusion system!");
+}
+
+// Shop System
+const shopItems = [
+    { name: "Low Grade Health Potion", type: "Health Potion", heal: 50, price: 25 },
+    { name: "Medium Grade Health Potion", type: "Health Potion", heal: 90, price: 55 },
+    { name: "High Grade Health Potion", type: "Health Potion", heal: 150, price: 95 },
+    { name: "Low Grade Mana Potion", type: "Mana Potion", heal: 40, price: 30 },
+    { name: "Medium Grade Mana Potion", type: "Mana Potion", heal: 80, price: 65 },
+    { name: "High Grade Mana Potion", type: "Mana Potion", heal: 130, price: 110 }
+];
+
+function openShop() {
+    closeCity();
+    const container = document.getElementById("shop-items");
+    container.innerHTML = "";
+    shopItems.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "shop-item";
+        div.innerHTML = `
+            <div><strong>${item.name}</strong><br><small>Restores ${item.heal} ${item.type.includes("Health") ? "HP" : "MP"}</small></div>
+            <div><strong style="color:gold">${item.price}G</strong> <button onclick="buyItem('${item.name}', ${item.price}, '${item.type}', ${item.heal})">Buy</button></div>
+        `;
+        container.appendChild(div);
+    });
+    document.getElementById("shop-ui").style.display = "block";
+}
+
+function buyItem(name, price, type, heal) {
+    if (player.gold < price) return alert("Not enough gold!");
+    player.gold -= price;
+    player.inventory[type] = (player.inventory[type] || 0) + 1;
+    alert(`✅ Purchased: ${name}`);
+    updateSidebar();
+}
+
+function closeShop() {
+    document.getElementById("shop-ui").style.display = "none";
+}
+
+// Initialize
+updateSidebar();
+console.log("%c✅ All Monsters + Skill Absorption Fixed + HTTPS Map Ready!", "color:#bc45ff; font-size:16px");
+
+</script>
+</body>
+</html>
